@@ -1,0 +1,24 @@
+<resources>
+    <string name="app_name">Sonali Medical</string>
+    <string name="store_header_bn">SONALI MEDICAL - নিয়ামতি</string>
+    <string name="store_header_en">SONALI MEDICAL - Niamati</string>
+    <string name="cd_history_notifications">Sales history and encryption status</string>
+    <string name="cd_add_medicine">Add medicine to bill</string>
+    <string name="cd_settings">App settings and privacy policy</string>
+    <string name="cd_decrease_qty">Decrease quantity by 10</string>
+    <string name="cd_increase_qty">Increase quantity by 10</string>
+    <string name="cd_advance_dashboard">Advance and special pharmacy dashboard</string>
+    <string name="cd_system_clock">Mobile system time and date</string>
+    <string name="cd_switch_layout">Switch POS layout theme</string>
+    <string name="cd_scan_barcode">Scan medicine barcode</string>
+    <string name="cd_toggle_dark_mode">Toggle dark or light theme</string>
+    <string name="cd_voice_search">Voice search medicines</string>
+    <string name="cd_pick_product_image">Pick product image from gallery</string>
+    <string name="cd_toggle_language">Switch between Bangla and English</string>
+    <string name="shortcut_new_bill_short">New Bill</string>
+    <string name="shortcut_new_bill_long">Start Counter Bill</string>
+    <string name="shortcut_daybook_short">Day-Book</string>
+    <string name="shortcut_daybook_long">Open Daily Day-Book</string>
+    <string name="shortcut_barcode_short">Scan</string>
+    <string name="shortcut_barcode_long">Scan Medicine Barcode</string>
+</resources>

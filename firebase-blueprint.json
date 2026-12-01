@@ -1,0 +1,470 @@
+{
+  "entities": {
+    "SyncProfile": {
+      "title": "SyncProfile",
+      "description": "Shop-level cloud synchronization summary and metadata for a signed-in pharmacy owner.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated Firebase UID owning this sync profile."
+        },
+        "shopName": {
+          "type": "string",
+          "description": "Display name of the pharmacy."
+        },
+        "email": {
+          "type": "string",
+          "description": "Google account email used for sync (optional)."
+        },
+        "medicinesCount": {
+          "type": "integer",
+          "description": "Count of synced medicines."
+        },
+        "invoicesCount": {
+          "type": "integer",
+          "description": "Count of synced invoices."
+        },
+        "companiesCount": {
+          "type": "integer",
+          "description": "Count of synced pharmaceutical companies."
+        },
+        "ordersCount": {
+          "type": "integer",
+          "description": "Count of synced purchase orders."
+        },
+        "cashbookCount": {
+          "type": "integer",
+          "description": "Count of synced cashbook entries."
+        },
+        "staffJobsCount": {
+          "type": "integer",
+          "description": "Count of synced staff jobs."
+        },
+        "lastSyncedAtMillis": {
+          "type": "integer",
+          "description": "Client timestamp in epoch millis when sync completed."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written with FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp updated with FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "shopName",
+        "medicinesCount",
+        "invoicesCount",
+        "companiesCount",
+        "ordersCount",
+        "cashbookCount",
+        "staffJobsCount",
+        "lastSyncedAtMillis",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CloudMedicine": {
+      "title": "CloudMedicine",
+      "description": "Synced catalog medicine definition (price, form, barcode; no stock, batch, or expiry fields).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "localId": { "type": "integer" },
+        "name": { "type": "string" },
+        "powerNumber": { "type": "string" },
+        "formType": {
+          "type": "string",
+          "enum": ["TABLET", "CAPSULE", "SYRUP"]
+        },
+        "sellingPriceCents": { "type": "integer" },
+        "barcode": { "type": "string" },
+        "defaultCartItem": { "type": "boolean" },
+        "defaultCartQuantity": { "type": "integer" },
+        "updatedAtMillis": { "type": "integer" },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written with FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp updated with FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "localId",
+        "name",
+        "powerNumber",
+        "formType",
+        "sellingPriceCents",
+        "barcode",
+        "defaultCartItem",
+        "defaultCartQuantity",
+        "updatedAtMillis",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CloudCompany": {
+      "title": "CloudCompany",
+      "description": "Synced pharmaceutical supplier company record.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "localId": { "type": "integer" },
+        "name": { "type": "string" },
+        "shortCode": { "type": "string" },
+        "phone": { "type": "string" },
+        "email": { "type": "string" },
+        "address": { "type": "string" },
+        "paymentTerms": { "type": "string" },
+        "notes": { "type": "string" },
+        "active": { "type": "boolean" },
+        "createdAtMillis": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "localId",
+        "name",
+        "shortCode",
+        "phone",
+        "email",
+        "address",
+        "paymentTerms",
+        "notes",
+        "active",
+        "createdAtMillis",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CloudPurchaseOrder": {
+      "title": "CloudPurchaseOrder",
+      "description": "Synced company purchase order record.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "localId": { "type": "integer" },
+        "orderNumber": { "type": "string" },
+        "companyId": { "type": "integer" },
+        "companyName": { "type": "string" },
+        "orderDateMillis": { "type": "integer" },
+        "expectedDeliveryDateMillis": { "type": "integer" },
+        "scheduleType": { "type": "string", "enum": ["ONE_TIME", "DAILY", "MONTHLY"] },
+        "deliveryStatus": { "type": "string", "enum": ["DRAFT", "ORDERED", "IN_TRANSIT", "PARTIALLY_RECEIVED", "DELIVERED", "CANCELLED"] },
+        "totalAmountCents": { "type": "integer" },
+        "notes": { "type": "string" },
+        "lineItemsCount": { "type": "integer" },
+        "createdAtMillis": { "type": "integer" },
+        "updatedAtMillis": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "localId",
+        "orderNumber",
+        "companyId",
+        "companyName",
+        "orderDateMillis",
+        "scheduleType",
+        "deliveryStatus",
+        "totalAmountCents",
+        "notes",
+        "lineItemsCount",
+        "createdAtMillis",
+        "updatedAtMillis",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CloudSalesRep": {
+      "title": "CloudSalesRep",
+      "description": "Synced medical/sales representative directory contact.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "localId": { "type": "integer" },
+        "companyId": { "type": "integer" },
+        "companyName": { "type": "string" },
+        "name": { "type": "string" },
+        "phone": { "type": "string" },
+        "whatsappPhone": { "type": "string" },
+        "territory": { "type": "string" },
+        "designation": { "type": "string" },
+        "notes": { "type": "string" },
+        "active": { "type": "boolean" },
+        "createdAtMillis": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "localId",
+        "companyId",
+        "companyName",
+        "name",
+        "phone",
+        "whatsappPhone",
+        "territory",
+        "designation",
+        "notes",
+        "active",
+        "createdAtMillis",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CloudCashbookEntry": {
+      "title": "CloudCashbookEntry",
+      "description": "Synced daily cashbook inflow or outflow ledger record.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "localId": { "type": "integer" },
+        "entryType": { "type": "string", "enum": ["CASH_IN", "CASH_OUT"] },
+        "category": { "type": "string" },
+        "amountCents": { "type": "integer" },
+        "paymentMethod": { "type": "string" },
+        "referenceLabel": { "type": "string" },
+        "note": { "type": "string" },
+        "entryTimestampMillis": { "type": "integer" },
+        "linkedEntityType": { "type": "string" },
+        "linkedEntityId": { "type": "integer" },
+        "createdAtMillis": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "localId",
+        "entryType",
+        "category",
+        "amountCents",
+        "paymentMethod",
+        "referenceLabel",
+        "note",
+        "entryTimestampMillis",
+        "linkedEntityType",
+        "createdAtMillis",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CloudStaffJob": {
+      "title": "CloudStaffJob",
+      "description": "Synced smart staff task / reminder record.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "localId": { "type": "integer" },
+        "title": { "type": "string" },
+        "notes": { "type": "string" },
+        "category": { "type": "string" },
+        "assigneeName": { "type": "string" },
+        "dueDateMillis": { "type": "integer" },
+        "priority": { "type": "string", "enum": ["NORMAL", "HIGH", "URGENT"] },
+        "status": { "type": "string", "enum": ["PENDING", "IN_PROGRESS", "DONE"] },
+        "reminderEnabled": { "type": "boolean" },
+        "createdAtMillis": { "type": "integer" },
+        "updatedAtMillis": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "localId",
+        "title",
+        "notes",
+        "category",
+        "assigneeName",
+        "priority",
+        "status",
+        "reminderEnabled",
+        "createdAtMillis",
+        "updatedAtMillis",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CloudInvoice": {
+      "title": "CloudInvoice",
+      "description": "Synced pharmacy POS invoice (Cash or Credit) with native line-item maps.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "localId": { "type": "integer" },
+        "invoiceNumber": { "type": "string" },
+        "billMode": { "type": "string", "enum": ["CASH", "CREDIT"] },
+        "customerName": { "type": "string" },
+        "customerMobile": { "type": "string" },
+        "customerAddress": { "type": "string" },
+        "customerType": { "type": "string" },
+        "discountMode": { "type": "string" },
+        "subtotalCents": { "type": "integer" },
+        "discountCents": { "type": "integer" },
+        "totalNetCents": { "type": "integer" },
+        "paidCents": { "type": "integer" },
+        "dueCents": { "type": "integer" },
+        "returnCents": { "type": "integer" },
+        "overallDiscountPercent": { "type": "integer" },
+        "paid": { "type": "boolean" },
+        "draft": { "type": "boolean" },
+        "returned": { "type": "boolean" },
+        "returnedCents": { "type": "integer" },
+        "cashLocked": { "type": "boolean" },
+        "items": {
+          "type": "array",
+          "description": "Native list of line-item maps."
+        },
+        "createdAtMillis": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "localId",
+        "invoiceNumber",
+        "billMode",
+        "customerName",
+        "customerMobile",
+        "customerAddress",
+        "customerType",
+        "discountMode",
+        "subtotalCents",
+        "discountCents",
+        "totalNetCents",
+        "paidCents",
+        "dueCents",
+        "returnCents",
+        "overallDiscountPercent",
+        "paid",
+        "draft",
+        "returned",
+        "returnedCents",
+        "cashLocked",
+        "items",
+        "createdAtMillis",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CloudStaffMember": {
+      "title": "CloudStaffMember",
+      "description": "Synced pharmacy staff employee profile for salary tracking.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "localId": { "type": "integer" },
+        "name": { "type": "string" },
+        "role": { "type": "string" },
+        "phone": { "type": "string" },
+        "monthlySalaryCents": { "type": "integer" },
+        "active": { "type": "boolean" },
+        "createdAtMillis": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "localId",
+        "name",
+        "role",
+        "phone",
+        "monthlySalaryCents",
+        "active",
+        "createdAtMillis",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CloudSalaryPayment": {
+      "title": "CloudSalaryPayment",
+      "description": "Synced per-staff monthly salary, advance, or bonus payment record.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "localId": { "type": "integer" },
+        "staffId": { "type": "integer" },
+        "staffName": { "type": "string" },
+        "salaryMonth": { "type": "string" },
+        "paymentType": { "type": "string", "enum": ["MONTHLY_SALARY", "ADVANCE", "BONUS"] },
+        "amountCents": { "type": "integer" },
+        "paymentMethod": { "type": "string" },
+        "paidAtMillis": { "type": "integer" },
+        "note": { "type": "string" },
+        "createdAtMillis": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "localId",
+        "staffId",
+        "staffName",
+        "salaryMonth",
+        "paymentType",
+        "amountCents",
+        "paymentMethod",
+        "paidAtMillis",
+        "note",
+        "createdAtMillis",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/sync_profiles/{profileId}": {
+      "schema": { "$ref": "#/entities/SyncProfile" },
+      "description": "Owner-isolated sync summary profile per user."
+    },
+    "/users/{userId}/medicines/{medicineId}": {
+      "schema": { "$ref": "#/entities/CloudMedicine" },
+      "description": "Owner-isolated synced medicine catalog items."
+    },
+    "/users/{userId}/companies/{companyId}": {
+      "schema": { "$ref": "#/entities/CloudCompany" },
+      "description": "Owner-isolated synced supplier companies."
+    },
+    "/users/{userId}/purchase_orders/{orderId}": {
+      "schema": { "$ref": "#/entities/CloudPurchaseOrder" },
+      "description": "Owner-isolated synced company purchase orders."
+    },
+    "/users/{userId}/sales_reps/{repId}": {
+      "schema": { "$ref": "#/entities/CloudSalesRep" },
+      "description": "Owner-isolated synced medical/sales representatives."
+    },
+    "/users/{userId}/cashbook_entries/{entryId}": {
+      "schema": { "$ref": "#/entities/CloudCashbookEntry" },
+      "description": "Owner-isolated synced cashbook inflows and outflows."
+    },
+    "/users/{userId}/staff_jobs/{jobId}": {
+      "schema": { "$ref": "#/entities/CloudStaffJob" },
+      "description": "Owner-isolated synced smart staff jobs and reminders."
+    },
+    "/users/{userId}/invoices/{invoiceId}": {
+      "schema": { "$ref": "#/entities/CloudInvoice" },
+      "description": "Owner-isolated synced POS bills (cash bills locked after save except returns)."
+    },
+    "/users/{userId}/staff_members/{staffId}": {
+      "schema": { "$ref": "#/entities/CloudStaffMember" },
+      "description": "Owner-isolated synced pharmacy staff member payroll profiles."
+    },
+    "/users/{userId}/salary_payments/{paymentId}": {
+      "schema": { "$ref": "#/entities/CloudSalaryPayment" },
+      "description": "Owner-isolated synced staff salary, advance, and bonus ledger entries."
+    }
+  }
+}

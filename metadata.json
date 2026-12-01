@@ -1,0 +1,6 @@
+{
+  "name": "Sonali Medical",
+  "description": "Offline-first encrypted pharmacy billing app for SONALI MEDICAL - নিয়ামতি with fast discount and change calculation.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,592 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny everything unless explicitly matched below
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Shared Hardened Helpers ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidStr(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidInt(val, minVal, maxVal) {
+      return val is int && val >= minVal && val <= maxVal;
+    }
+
+    function isValidCreatedTimestamps(data) {
+      return data.createdAt is timestamp &&
+             data.createdAt <= request.time &&
+             data.updatedAt is timestamp &&
+             data.updatedAt <= request.time;
+    }
+
+    function isValidUpdatedTimestamp(data) {
+      return data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // --- 1. SyncProfile Validation ---
+    function isValidSyncProfile(data, userId) {
+      return data.userId == userId &&
+             isValidStr(data.shopName, 1, 120) &&
+             (!('email' in data) || isValidStr(data.email, 0, 160)) &&
+             isValidInt(data.medicinesCount, 0, 1000000) &&
+             isValidInt(data.invoicesCount, 0, 1000000) &&
+             isValidInt(data.companiesCount, 0, 1000000) &&
+             isValidInt(data.ordersCount, 0, 1000000) &&
+             isValidInt(data.cashbookCount, 0, 1000000) &&
+             isValidInt(data.staffJobsCount, 0, 1000000) &&
+             isValidInt(data.lastSyncedAtMillis, 0, 9999999999999);
+    }
+
+    // --- 2. CloudMedicine Validation ---
+    function isValidCloudMedicine(data, userId) {
+      return data.userId == userId &&
+             isValidInt(data.localId, 1, 1000000000) &&
+             isValidStr(data.name, 1, 160) &&
+             isValidStr(data.powerNumber, 0, 64) &&
+             data.formType in ['TABLET', 'CAPSULE', 'SYRUP'] &&
+             isValidInt(data.sellingPriceCents, 0, 1000000000) &&
+             isValidStr(data.barcode, 0, 100) &&
+             data.defaultCartItem is bool &&
+             isValidInt(data.defaultCartQuantity, 0, 100000) &&
+             isValidInt(data.updatedAtMillis, 0, 9999999999999);
+    }
+
+    // --- 3. CloudCompany Validation ---
+    function isValidCloudCompany(data, userId) {
+      return data.userId == userId &&
+             isValidInt(data.localId, 1, 1000000000) &&
+             isValidStr(data.name, 1, 160) &&
+             isValidStr(data.shortCode, 0, 32) &&
+             isValidStr(data.phone, 0, 40) &&
+             isValidStr(data.email, 0, 160) &&
+             isValidStr(data.address, 0, 240) &&
+             isValidStr(data.paymentTerms, 0, 120) &&
+             isValidStr(data.notes, 0, 500) &&
+             data.active is bool &&
+             isValidInt(data.createdAtMillis, 0, 9999999999999);
+    }
+
+    // --- 4. CloudPurchaseOrder Validation ---
+    function isValidCloudPurchaseOrder(data, userId) {
+      return data.userId == userId &&
+             isValidInt(data.localId, 1, 1000000000) &&
+             isValidStr(data.orderNumber, 1, 64) &&
+             isValidInt(data.companyId, 0, 1000000000) &&
+             isValidStr(data.companyName, 1, 160) &&
+             isValidInt(data.orderDateMillis, 0, 9999999999999) &&
+             (!('expectedDeliveryDateMillis' in data) || isValidInt(data.expectedDeliveryDateMillis, 0, 9999999999999)) &&
+             data.scheduleType in ['ONE_TIME', 'DAILY', 'MONTHLY'] &&
+             data.deliveryStatus in ['DRAFT', 'ORDERED', 'IN_TRANSIT', 'PARTIALLY_RECEIVED', 'DELIVERED', 'CANCELLED'] &&
+             isValidInt(data.totalAmountCents, 0, 10000000000) &&
+             isValidStr(data.notes, 0, 500) &&
+             isValidInt(data.lineItemsCount, 0, 1000) &&
+             isValidInt(data.createdAtMillis, 0, 9999999999999) &&
+             isValidInt(data.updatedAtMillis, 0, 9999999999999);
+    }
+
+    // --- 5. CloudSalesRep Validation ---
+    function isValidCloudSalesRep(data, userId) {
+      return data.userId == userId &&
+             isValidInt(data.localId, 1, 1000000000) &&
+             isValidInt(data.companyId, 0, 1000000000) &&
+             isValidStr(data.companyName, 0, 160) &&
+             isValidStr(data.name, 1, 120) &&
+             isValidStr(data.phone, 0, 40) &&
+             isValidStr(data.whatsappPhone, 0, 40) &&
+             isValidStr(data.territory, 0, 120) &&
+             isValidStr(data.designation, 0, 120) &&
+             isValidStr(data.notes, 0, 500) &&
+             data.active is bool &&
+             isValidInt(data.createdAtMillis, 0, 9999999999999);
+    }
+
+    // --- 6. CloudCashbookEntry Validation ---
+    function isValidCloudCashbookEntry(data, userId) {
+      return data.userId == userId &&
+             isValidInt(data.localId, 1, 1000000000) &&
+             data.entryType in ['CASH_IN', 'CASH_OUT'] &&
+             isValidStr(data.category, 1, 40) &&
+             isValidInt(data.amountCents, 0, 10000000000) &&
+             isValidStr(data.paymentMethod, 1, 40) &&
+             isValidStr(data.referenceLabel, 0, 120) &&
+             isValidStr(data.note, 0, 500) &&
+             isValidInt(data.entryTimestampMillis, 0, 9999999999999) &&
+             isValidStr(data.linkedEntityType, 0, 40) &&
+             (!('linkedEntityId' in data) || isValidInt(data.linkedEntityId, 0, 1000000000)) &&
+             isValidInt(data.createdAtMillis, 0, 9999999999999);
+    }
+
+    // --- 7. CloudStaffJob Validation ---
+    function isValidCloudStaffJob(data, userId) {
+      return data.userId == userId &&
+             isValidInt(data.localId, 1, 1000000000) &&
+             isValidStr(data.title, 1, 160) &&
+             isValidStr(data.notes, 0, 500) &&
+             isValidStr(data.category, 1, 40) &&
+             isValidStr(data.assigneeName, 0, 80) &&
+             (!('dueDateMillis' in data) || isValidInt(data.dueDateMillis, 0, 9999999999999)) &&
+             data.priority in ['NORMAL', 'HIGH', 'URGENT'] &&
+             data.status in ['PENDING', 'IN_PROGRESS', 'DONE'] &&
+             data.reminderEnabled is bool &&
+             isValidInt(data.createdAtMillis, 0, 9999999999999) &&
+             isValidInt(data.updatedAtMillis, 0, 9999999999999);
+    }
+
+    // --- 8. CloudInvoice Validation ---
+    function isValidCloudInvoice(data, userId) {
+      return data.userId == userId &&
+             isValidInt(data.localId, 1, 1000000000) &&
+             isValidStr(data.invoiceNumber, 1, 64) &&
+             data.billMode in ['CASH', 'CREDIT'] &&
+             isValidStr(data.customerName, 0, 120) &&
+             isValidStr(data.customerMobile, 0, 40) &&
+             isValidStr(data.customerAddress, 0, 240) &&
+             data.customerType in ['PAIKARI', 'REGULAR'] &&
+             data.discountMode in ['PERCENTAGE', 'AMOUNT'] &&
+             isValidInt(data.subtotalCents, 0, 10000000000) &&
+             isValidInt(data.discountCents, 0, 10000000000) &&
+             isValidInt(data.totalNetCents, 0, 10000000000) &&
+             isValidInt(data.paidCents, 0, 10000000000) &&
+             isValidInt(data.dueCents, 0, 10000000000) &&
+             isValidInt(data.returnCents, 0, 10000000000) &&
+             isValidInt(data.overallDiscountPercent, 0, 100) &&
+             data.paid is bool &&
+             data.draft is bool &&
+             data.returned is bool &&
+             isValidInt(data.returnedCents, 0, 10000000000) &&
+             data.cashLocked is bool &&
+             data.items is list &&
+             data.items.size() <= 100 &&
+             (data.items.size() == 0 || data.items[0] is map) &&
+      isValidInt(data.createdAtMillis, 0, 9999999999999);
+    }
+
+    // --- 9. CloudStaffMember Validation ---
+    function isValidCloudStaffMember(data, userId) {
+      return data.userId == userId &&
+             isValidInt(data.localId, 1, 1000000000) &&
+             isValidStr(data.name, 1, 120) &&
+             isValidStr(data.role, 0, 80) &&
+             isValidStr(data.phone, 0, 40) &&
+             isValidInt(data.monthlySalaryCents, 0, 1000000000) &&
+             data.active is bool &&
+             isValidInt(data.createdAtMillis, 0, 9999999999999);
+    }
+
+    // --- 10. CloudSalaryPayment Validation ---
+    function isValidCloudSalaryPayment(data, userId) {
+      return data.userId == userId &&
+             isValidInt(data.localId, 1, 1000000000) &&
+             isValidInt(data.staffId, 1, 1000000000) &&
+             isValidStr(data.staffName, 1, 120) &&
+             isValidStr(data.salaryMonth, 4, 16) &&
+             data.paymentType in ['MONTHLY_SALARY', 'ADVANCE', 'BONUS'] &&
+             isValidInt(data.amountCents, 1, 1000000000) &&
+             isValidStr(data.paymentMethod, 1, 40) &&
+             isValidInt(data.paidAtMillis, 0, 9999999999999) &&
+             isValidStr(data.note, 0, 500) &&
+             isValidInt(data.createdAtMillis, 0, 9999999999999);
+    }
+
+    match /users/{userId} {
+
+      // 1. Sync Profiles
+      match /sync_profiles/{profileId} {
+        allow list: if isOwner(userId);
+        allow get, delete: if isOwner(userId) && isValidId(profileId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(profileId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'shopName', 'medicinesCount', 'invoicesCount',
+                           'companiesCount', 'ordersCount', 'cashbookCount',
+                           'staffJobsCount', 'lastSyncedAtMillis', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'shopName', 'email', 'medicinesCount', 'invoicesCount',
+                           'companiesCount', 'ordersCount', 'cashbookCount',
+                           'staffJobsCount', 'lastSyncedAtMillis', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidCreatedTimestamps(incoming()) &&
+                         isValidSyncProfile(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(profileId) &&
+                         isValidSyncProfile(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidUpdatedTimestamp(incoming()) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'shopName', 'email', 'medicinesCount', 'invoicesCount',
+                           'companiesCount', 'ordersCount', 'cashbookCount',
+                           'staffJobsCount', 'lastSyncedAtMillis', 'updatedAt'
+                         ]);
+      }
+
+      // 2. Medicines
+      match /medicines/{medicineId} {
+        allow list: if isOwner(userId);
+        allow get, delete: if isOwner(userId) && isValidId(medicineId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(medicineId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'localId', 'name', 'powerNumber', 'formType',
+                           'sellingPriceCents', 'barcode', 'defaultCartItem',
+                           'defaultCartQuantity', 'updatedAtMillis', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'localId', 'name', 'powerNumber', 'formType',
+                           'sellingPriceCents', 'barcode', 'defaultCartItem',
+                           'defaultCartQuantity', 'updatedAtMillis', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidCreatedTimestamps(incoming()) &&
+                         isValidCloudMedicine(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(medicineId) &&
+                         isValidCloudMedicine(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().localId == existing().localId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidUpdatedTimestamp(incoming()) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'name', 'powerNumber', 'formType', 'sellingPriceCents',
+                           'barcode', 'defaultCartItem', 'defaultCartQuantity',
+                           'updatedAtMillis', 'updatedAt'
+                         ]);
+      }
+
+      // 3. Companies
+      match /companies/{companyId} {
+        allow list: if isOwner(userId);
+        allow get, delete: if isOwner(userId) && isValidId(companyId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(companyId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'localId', 'name', 'shortCode', 'phone',
+                           'email', 'address', 'paymentTerms', 'notes',
+                           'active', 'createdAtMillis', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'localId', 'name', 'shortCode', 'phone',
+                           'email', 'address', 'paymentTerms', 'notes',
+                           'active', 'createdAtMillis', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidCreatedTimestamps(incoming()) &&
+                         isValidCloudCompany(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(companyId) &&
+                         isValidCloudCompany(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().localId == existing().localId &&
+                         incoming().createdAtMillis == existing().createdAtMillis &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidUpdatedTimestamp(incoming()) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'name', 'shortCode', 'phone', 'email', 'address',
+                           'paymentTerms', 'notes', 'active', 'updatedAt'
+                         ]);
+      }
+
+      // 4. Purchase Orders
+      match /purchase_orders/{orderId} {
+        allow list: if isOwner(userId);
+        allow get, delete: if isOwner(userId) && isValidId(orderId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(orderId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'localId', 'orderNumber', 'companyId', 'companyName',
+                           'orderDateMillis', 'scheduleType', 'deliveryStatus',
+                           'totalAmountCents', 'notes', 'lineItemsCount',
+                           'createdAtMillis', 'updatedAtMillis', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'localId', 'orderNumber', 'companyId', 'companyName',
+                           'orderDateMillis', 'expectedDeliveryDateMillis', 'scheduleType', 'deliveryStatus',
+                           'totalAmountCents', 'notes', 'lineItemsCount',
+                           'createdAtMillis', 'updatedAtMillis', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidCreatedTimestamps(incoming()) &&
+                         isValidCloudPurchaseOrder(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(orderId) &&
+                         isValidCloudPurchaseOrder(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().localId == existing().localId &&
+                         incoming().createdAtMillis == existing().createdAtMillis &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidUpdatedTimestamp(incoming()) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'orderNumber', 'companyId', 'companyName', 'orderDateMillis',
+                           'expectedDeliveryDateMillis', 'scheduleType', 'deliveryStatus',
+                           'totalAmountCents', 'notes', 'lineItemsCount',
+                           'updatedAtMillis', 'updatedAt'
+                         ]);
+      }
+
+      // 5. Sales Reps
+      match /sales_reps/{repId} {
+        allow list: if isOwner(userId);
+        allow get, delete: if isOwner(userId) && isValidId(repId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(repId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'localId', 'companyId', 'companyName', 'name',
+                           'phone', 'whatsappPhone', 'territory', 'designation',
+                           'notes', 'active', 'createdAtMillis', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'localId', 'companyId', 'companyName', 'name',
+                           'phone', 'whatsappPhone', 'territory', 'designation',
+                           'notes', 'active', 'createdAtMillis', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidCreatedTimestamps(incoming()) &&
+                         isValidCloudSalesRep(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(repId) &&
+                         isValidCloudSalesRep(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().localId == existing().localId &&
+                         incoming().createdAtMillis == existing().createdAtMillis &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidUpdatedTimestamp(incoming()) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'companyId', 'companyName', 'name', 'phone', 'whatsappPhone',
+                           'territory', 'designation', 'notes', 'active', 'updatedAt'
+                         ]);
+      }
+
+      // 6. Cashbook Entries
+      match /cashbook_entries/{entryId} {
+        allow list: if isOwner(userId);
+        allow get, delete: if isOwner(userId) && isValidId(entryId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(entryId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'localId', 'entryType', 'category', 'amountCents',
+                           'paymentMethod', 'referenceLabel', 'note', 'entryTimestampMillis',
+                           'linkedEntityType', 'createdAtMillis', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'localId', 'entryType', 'category', 'amountCents',
+                           'paymentMethod', 'referenceLabel', 'note', 'entryTimestampMillis',
+                           'linkedEntityType', 'linkedEntityId', 'createdAtMillis', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidCreatedTimestamps(incoming()) &&
+                         isValidCloudCashbookEntry(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(entryId) &&
+                         isValidCloudCashbookEntry(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().localId == existing().localId &&
+                         incoming().createdAtMillis == existing().createdAtMillis &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidUpdatedTimestamp(incoming()) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'entryType', 'category', 'amountCents', 'paymentMethod',
+                           'referenceLabel', 'note', 'entryTimestampMillis',
+                           'linkedEntityType', 'linkedEntityId', 'updatedAt'
+                         ]);
+      }
+
+      // 7. Staff Jobs
+      match /staff_jobs/{jobId} {
+        allow list: if isOwner(userId);
+        allow get, delete: if isOwner(userId) && isValidId(jobId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(jobId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'localId', 'title', 'notes', 'category',
+                           'assigneeName', 'priority', 'status', 'reminderEnabled',
+                           'createdAtMillis', 'updatedAtMillis', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'localId', 'title', 'notes', 'category',
+                           'assigneeName', 'dueDateMillis', 'priority', 'status',
+                           'reminderEnabled', 'createdAtMillis', 'updatedAtMillis',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidCreatedTimestamps(incoming()) &&
+                         isValidCloudStaffJob(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(jobId) &&
+                         isValidCloudStaffJob(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().localId == existing().localId &&
+                         incoming().createdAtMillis == existing().createdAtMillis &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidUpdatedTimestamp(incoming()) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'title', 'notes', 'category', 'assigneeName', 'dueDateMillis',
+                           'priority', 'status', 'reminderEnabled', 'updatedAtMillis', 'updatedAt'
+                         ]);
+      }
+
+      // 8. Invoices (Cash bills locked after save except return state)
+      match /invoices/{invoiceId} {
+        allow list: if isOwner(userId);
+        allow get, delete: if isOwner(userId) && isValidId(invoiceId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(invoiceId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'localId', 'invoiceNumber', 'billMode',
+                           'customerName', 'customerMobile', 'customerAddress',
+                           'customerType', 'discountMode', 'subtotalCents',
+                           'discountCents', 'totalNetCents', 'paidCents', 'dueCents',
+                           'returnCents', 'overallDiscountPercent', 'paid', 'draft',
+                           'returned', 'returnedCents', 'cashLocked', 'items',
+                           'createdAtMillis', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'localId', 'invoiceNumber', 'billMode',
+                           'customerName', 'customerMobile', 'customerAddress',
+                           'customerType', 'discountMode', 'subtotalCents',
+                           'discountCents', 'totalNetCents', 'paidCents', 'dueCents',
+                           'returnCents', 'overallDiscountPercent', 'paid', 'draft',
+                           'returned', 'returnedCents', 'cashLocked', 'items',
+                           'createdAtMillis', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidCreatedTimestamps(incoming()) &&
+                         isValidCloudInvoice(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(invoiceId) &&
+                         isValidCloudInvoice(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().localId == existing().localId &&
+                         incoming().invoiceNumber == existing().invoiceNumber &&
+                         incoming().billMode == existing().billMode &&
+                         incoming().createdAtMillis == existing().createdAtMillis &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidUpdatedTimestamp(incoming()) &&
+                         (
+                           // Action A: Cash-locked invoice may only record a Return (never mutate amounts/items/customer)
+                           (
+                             existing().cashLocked == true &&
+                             existing().returned == false &&
+                             incoming().returned == true &&
+                             incoming().diff(existing()).affectedKeys().hasOnly([
+                               'returned', 'returnedCents', 'updatedAt'
+                             ])
+                           ) ||
+                           // Action B: Unlocked Credit / Draft invoice may be updated or settled
+                           (
+                             existing().cashLocked == false &&
+                             incoming().diff(existing()).affectedKeys().hasOnly([
+                               'customerName', 'customerMobile', 'customerAddress',
+                               'customerType', 'discountMode', 'subtotalCents',
+                               'discountCents', 'totalNetCents', 'paidCents', 'dueCents',
+                               'returnCents', 'overallDiscountPercent', 'paid', 'draft',
+                               'returned', 'returnedCents', 'cashLocked', 'items', 'updatedAt'
+                             ])
+                           )
+                         );
+      }
+
+      // 9. Staff Members
+      match /staff_members/{staffId} {
+        allow list: if isOwner(userId);
+        allow get, delete: if isOwner(userId) && isValidId(staffId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(staffId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'localId', 'name', 'role', 'phone',
+                           'monthlySalaryCents', 'active', 'createdAtMillis',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'localId', 'name', 'role', 'phone',
+                           'monthlySalaryCents', 'active', 'createdAtMillis',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidCreatedTimestamps(incoming()) &&
+                         isValidCloudStaffMember(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(staffId) &&
+                         isValidCloudStaffMember(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().localId == existing().localId &&
+                         incoming().createdAtMillis == existing().createdAtMillis &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidUpdatedTimestamp(incoming()) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'name', 'role', 'phone', 'monthlySalaryCents',
+                           'active', 'updatedAt'
+                         ]);
+      }
+
+      // 10. Salary Payments
+      match /salary_payments/{paymentId} {
+        allow list: if isOwner(userId);
+        allow get, delete: if isOwner(userId) && isValidId(paymentId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(paymentId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'localId', 'staffId', 'staffName', 'salaryMonth',
+                           'paymentType', 'amountCents', 'paymentMethod', 'paidAtMillis',
+                           'note', 'createdAtMillis', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'localId', 'staffId', 'staffName', 'salaryMonth',
+                           'paymentType', 'amountCents', 'paymentMethod', 'paidAtMillis',
+                           'note', 'createdAtMillis', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidCreatedTimestamps(incoming()) &&
+                         isValidCloudSalaryPayment(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(paymentId) &&
+                         isValidCloudSalaryPayment(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().localId == existing().localId &&
+                         incoming().createdAtMillis == existing().createdAtMillis &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidUpdatedTimestamp(incoming()) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'staffId', 'staffName', 'salaryMonth', 'paymentType',
+                           'amountCents', 'paymentMethod', 'paidAtMillis', 'note', 'updatedAt'
+                         ]);
+      }
+    }
+  }
+}

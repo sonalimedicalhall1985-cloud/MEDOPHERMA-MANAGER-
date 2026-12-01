@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="shortcut_new_bill"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_bill"
+        android:shortcutShortLabel="@string/shortcut_new_bill_short"
+        android:shortcutLongLabel="@string/shortcut_new_bill_long">
+        <intent
+            android:action="com.example.action.NEW_BILL"
+            android:targetPackage="com.aistudio.sonalimedical.kpmxqr"
+            android:targetClass="com.example.MainActivity" />
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="shortcut_daybook"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_daybook"
+        android:shortcutShortLabel="@string/shortcut_daybook_short"
+        android:shortcutLongLabel="@string/shortcut_daybook_long">
+        <intent
+            android:action="com.example.action.OPEN_DAYBOOK"
+            android:targetPackage="com.aistudio.sonalimedical.kpmxqr"
+            android:targetClass="com.example.MainActivity" />
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="shortcut_barcode"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_scan"
+        android:shortcutShortLabel="@string/shortcut_barcode_short"
+        android:shortcutLongLabel="@string/shortcut_barcode_long">
+        <intent
+            android:action="com.example.action.SCAN_BARCODE"
+            android:targetPackage="com.aistudio.sonalimedical.kpmxqr"
+            android:targetClass="com.example.MainActivity" />
+    </shortcut>
+</shortcuts>
